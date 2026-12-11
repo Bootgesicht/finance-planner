@@ -27,10 +27,11 @@ class AnalyticsRepositoryTest {
     Path tempDirectory;
 
     private AnalyticsRepository repository;
+    private String databaseUrl;
 
     @BeforeEach
     void setUpDatabase() throws Exception {
-        String databaseUrl = "jdbc:sqlite:"
+        databaseUrl = "jdbc:sqlite:"
                 + tempDirectory.resolve("analytics-" + UUID.randomUUID() + ".db");
         repository = new AnalyticsRepository(new DatabaseConnection(databaseUrl));
 
@@ -213,6 +214,28 @@ class AnalyticsRepositoryTest {
                 .containsExactly("2026-01", "2026-02");
         assertThat(expenses).extracting(MonthlyTrendPointResponse::getAmount)
                 .containsExactly(1300.0, 1200.0);
+    }
+
+    @Test
+    void archivingNeverRemovesHistoryOrTurnsSavingsIntoExpenses() throws Exception {
+        try (Connection connection = DriverManager.getConnection(databaseUrl);
+                Statement statement = connection.createStatement()) {
+            statement.executeUpdate("ALTER TABLE categories ADD COLUMN archived INTEGER DEFAULT 0");
+            statement.executeUpdate("ALTER TABLE subcategories ADD COLUMN archived INTEGER DEFAULT 0");
+            statement.executeUpdate("UPDATE categories SET archived = 1");
+            statement.executeUpdate("UPDATE subcategories SET archived = 1");
+        }
+
+        AnalyticsOverviewResponse overview = repository.getOverview(
+                LocalDate.of(2026, 1, 1), LocalDate.of(2026, 2, 28));
+
+        assertThat(overview.getIncome()).isEqualTo(3500);
+        assertThat(overview.getExpenses()).isEqualTo(2500);
+        assertThat(overview.getSavings()).isEqualTo(700);
+        assertThat(overview.getBalanceBeforeSavings()).isEqualTo(1000);
+        assertThat(overview.getFreeBalanceAfterSavings()).isEqualTo(300);
+        assertThat(repository.getMonthlyTotalsByKind("EXPENSE"))
+                .extracting(MonthlyTrendPointResponse::getAmount).containsExactly(1300.0, 1200.0);
     }
 
     @Test

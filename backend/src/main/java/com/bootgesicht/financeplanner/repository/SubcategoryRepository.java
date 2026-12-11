@@ -43,16 +43,6 @@ public class SubcategoryRepository {
         return subcategories;
     }
 
-    public Subcategory findByName(String name) {
-        String sql = """
-                SELECT id, category_id, name, archived
-                FROM subcategories
-                WHERE LOWER(name) = LOWER(?)
-                LIMIT 1
-                """;
-        return findOne(sql, name);
-    }
-
     public Subcategory findByNameAndCategoryExcludingId(String name, int categoryId, Integer excludedId) {
         String sql = """
                 SELECT id, category_id, name, archived
@@ -158,27 +148,17 @@ public class SubcategoryRepository {
         return count("SELECT COUNT(*) FROM entries WHERE subcategory_id = ?", id);
     }
 
-    public void deleteById(int id) {
+    public boolean deleteById(int id) {
         try (
                 Connection connection = databaseConnection.getConnection();
-                PreparedStatement statement = connection.prepareStatement("DELETE FROM subcategories WHERE id = ?")) {
+                PreparedStatement statement = connection.prepareStatement("""
+                        DELETE FROM subcategories WHERE id = ?
+                        AND NOT EXISTS (SELECT 1 FROM entries WHERE subcategory_id = subcategories.id)
+                        """)) {
             statement.setInt(1, id);
-            statement.executeUpdate();
+            return statement.executeUpdate() == 1;
         } catch (SQLException exception) {
             throw new RepositoryException("Subkategorie konnte nicht gelöscht werden.", exception);
-        }
-    }
-
-    private Subcategory findOne(String sql, String value) {
-        try (
-                Connection connection = databaseConnection.getConnection();
-                PreparedStatement statement = connection.prepareStatement(sql)) {
-            statement.setString(1, value);
-            try (ResultSet resultSet = statement.executeQuery()) {
-                return resultSet.next() ? mapRowToSubcategory(resultSet) : null;
-            }
-        } catch (SQLException exception) {
-            throw new RepositoryException("Subkategorie konnte nicht gesucht werden.", exception);
         }
     }
 

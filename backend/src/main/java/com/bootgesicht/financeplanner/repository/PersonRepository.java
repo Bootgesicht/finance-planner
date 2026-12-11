@@ -15,7 +15,7 @@ import com.bootgesicht.financeplanner.model.PersonRole;
 @Repository
 public class PersonRepository {
 
-    private DatabaseConnection databaseConnection;
+    private final DatabaseConnection databaseConnection;
 
     public PersonRepository(DatabaseConnection databaseConnection) {
         this.databaseConnection = databaseConnection;
@@ -37,7 +37,7 @@ public class PersonRepository {
                 persons.add(mapRowToPerson(rs));
             }
         } catch (SQLException e) {
-            e.printStackTrace();
+            throw new RepositoryException("Personen konnten nicht verarbeitet werden.", e);
         }
 
         return persons;
@@ -61,31 +61,7 @@ public class PersonRepository {
                 }
             }
         } catch (SQLException e) {
-            e.printStackTrace();
-        }
-
-        return null;
-    }
-
-    public Person findByName(String name) {
-        String sql = """
-                SELECT id, name, role
-                FROM persons
-                WHERE name = ?
-                """;
-
-        try (
-                Connection conn = databaseConnection.getConnection();
-                PreparedStatement ps = conn.prepareStatement(sql)) {
-            ps.setString(1, name);
-
-            try (ResultSet rs = ps.executeQuery()) {
-                if (rs.next()) {
-                    return mapRowToPerson(rs);
-                }
-            }
-        } catch (SQLException e) {
-            e.printStackTrace();
+            throw new RepositoryException("Personen konnten nicht verarbeitet werden.", e);
         }
 
         return null;
@@ -104,23 +80,7 @@ public class PersonRepository {
             ps.setString(2, person.getPersonRole().name());
             ps.executeUpdate();
         } catch (SQLException e) {
-            e.printStackTrace();
-        }
-    }
-
-    public void deleteById(int id) {
-        String sql = """
-                DELETE FROM persons
-                WHERE id = ?
-                """;
-
-        try (
-                Connection conn = databaseConnection.getConnection();
-                PreparedStatement ps = conn.prepareStatement(sql)) {
-            ps.setInt(1, id);
-            ps.executeUpdate();
-        } catch (SQLException e) {
-            e.printStackTrace();
+            throw new RepositoryException("Personen konnten nicht verarbeitet werden.", e);
         }
     }
 

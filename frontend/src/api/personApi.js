@@ -7,7 +7,6 @@ export function getPersons() {
 export function createPerson(person) {
     return apiRequest('/persons', {
         method: 'POST',
-        headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify(person)
+        json: person
     })
 }

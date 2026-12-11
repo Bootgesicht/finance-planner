@@ -22,6 +22,7 @@ import org.springframework.web.server.ResponseStatusException;
 
 import com.bootgesicht.financeplanner.model.Category;
 import com.bootgesicht.financeplanner.model.CategoryKind;
+import com.bootgesicht.financeplanner.repository.RepositoryException;
 import com.bootgesicht.financeplanner.service.CategoryService;
 
 @ExtendWith(MockitoExtension.class)
@@ -61,5 +62,15 @@ class CategoryControllerTest {
                 .andExpect(status().isConflict())
                 .andExpect(jsonPath("$.status").value(409))
                 .andExpect(jsonPath("$.message").value("Kategorie enthält noch Subkategorien."));
+    }
+
+    @Test
+    void repositoryFailureHasAPublicErrorResponse() throws Exception {
+        when(service.getAllCategories(false)).thenThrow(new RepositoryException("internal diagnostic", null));
+        mockMvc.perform(get("/categories"))
+                .andExpect(status().isInternalServerError())
+                .andExpect(jsonPath("$.status").value(500))
+                .andExpect(jsonPath("$.message").value("Die Datenbankanfrage ist fehlgeschlagen."))
+                .andExpect(jsonPath("$.trace").doesNotExist());
     }
 }

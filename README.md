@@ -124,57 +124,48 @@ default is `false` so cookies work on plain `http://localhost`.
 The frontend API address defaults to `http://localhost:8080` and can be changed at build or dev
 startup with `VITE_API_BASE_URL`.
 
-## Current Status
+## Description suggestions
 
-The project has already progressed beyond the initial planning phase.
+On the new-entry page, typing at least two characters in the description field offers up to
+eight suggestions from the shared household history. Search ignores case and surrounding
+whitespace and matches the beginning of a description. Suggestions are ranked by usage count,
+then the latest booking date and entry ID. Arrow keys, Enter, Escape and mouse selection are
+supported; free text remains available.
 
-### Implemented
+Selecting a suggestion fills its description and the most frequently used active
+category/subcategory pair (using the same recency tie-break). Archived assignments still help
+recognize a description, but are never selected. If no active pair exists, the current assignment
+is retained. Subsequent manual changes take precedence until another suggestion is selected.
+Person selection and saving work as before.
 
-* Database schema designed and created
-* SQLite database integrated
-* Backend project structured with Spring Boot
-* Repository layer implemented
-* Service layer implemented
-* REST controller layer implemented
-* Basic CRUD operations implemented
-* Persons, categories, subcategories and entries modeled
-* REST endpoints prepared for frontend communication
-* React frontend created
-* Basic page structure implemented
-* Analytics page implemented
-* Monthly balance section implemented
-* Expense analysis by category implemented
-* Entries overview implemented
-* Time-based selection for month and year implemented
-* Configurable database path via application properties
-* Separate demo database prepared for screenshots and presentation purposes
+The authenticated `GET /entries/description-suggestions?q=Re` endpoint returns only the small
+suggestion list; it does not filter by the user who created historical entries. Matching and
+ranking happen in the backend. No separate suggestion store or external service is used.
 
-### In Progress
+## Architecture and local verification
 
-* Improving the analytics dashboard
-* Adding more visual chart components
-* Refining category and subcategory analysis
-* Improving the user interface
-* Expanding backend analytics endpoints
-* Preparing additional portfolio-ready screenshots
+The Spring Boot backend is a single application. Controllers define HTTP contracts, services
+apply household rules, and JDBC repositories bind SQL parameters and map rows. DTOs define
+read models such as entry suggestions and analytics summaries. Archive flags control selection
+for new entries while historical data stays available to analytics and filters.
 
-## Planned Features
+All production repositories obtain SQLite connections from `DatabaseConnection`. From the
+repository root or `backend` the local default is `database/finance.db` in the checkout.
+For a packaged JAR or a different database, set `FINANCE_PLANNER_DATABASE_URL` to an absolute
+JDBC URL, for example `jdbc:sqlite:C:/FinancePlanner/data/household.db`. Startup migrations
+upgrade an existing Finance Planner database. `InitialUserBootstrap` then initializes missing
+accounts. See [backend setup](backend/README.md).
 
-### Visualizations
+In React, `App` handles routes and `AuthProvider` restores the session. Pages coordinate each
+workflow, components render or edit its data, and domain API modules in `frontend/src/api`
+use `apiClient` for session credentials, CSRF, JSON and error handling. The backend computes
+financial aggregates. The frontend formats and displays them.
 
-* Doughnut charts for category distribution
-* Subcategory breakdown within a selected category
-* Year-over-year comparison using bar charts
-* Income vs. expenses over time using line charts
-* More detailed dashboard views
-
-### Extended Finance Planning
-
-* Budget planning per category
-* Monthly limits and warnings
-* CSV export
-* Long-term financial planning
-* Multi-user support
+- From `backend`, `mvn verify` runs the backend tests and builds the application. Database tests
+  use isolated SQLite fixtures.
+- From `frontend`, run `npm ci` on first setup, then `npm test`, `npm run lint` and `npm run build`.
+- See [ROADMAP.md](ROADMAP.md) for planned work and [AGENTS.md](AGENTS.md) for repository conventions.
+- The [maintenance report](docs/wartungsbericht.md) documents the architecture review, verification and outstanding operational work.
 
 ## Project Goals
 
@@ -202,13 +193,3 @@ This project helps strengthen several important software development skills:
 * Data visualization with Chart.js
 * Git-based version control
 * Iterative project development
-
-## Future Ideas
-
-* Authentication and multi-user support
-* Budget targets per category
-* CSV import and export
-* Recurring monthly entries
-* Notifications for budget limits
-* More advanced financial forecasts
-* Deployment as a local or self-hosted web application

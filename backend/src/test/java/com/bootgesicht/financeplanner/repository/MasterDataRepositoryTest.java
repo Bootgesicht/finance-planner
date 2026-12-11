@@ -3,6 +3,8 @@ package com.bootgesicht.financeplanner.repository;
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertFalse;
 import static org.junit.jupiter.api.Assertions.assertTrue;
+import static org.junit.jupiter.api.Assertions.assertNotNull;
+import static org.junit.jupiter.api.Assertions.assertNull;
 
 import java.nio.file.Path;
 import java.sql.Connection;
@@ -130,5 +132,21 @@ class MasterDataRepositoryTest {
         assertEquals(1, categoryRepository.countSubcategories(1));
         assertEquals(1, categoryRepository.countEntries(1));
         assertEquals(0, subcategoryRepository.countEntries(2));
+    }
+
+    @Test
+    void deletesRecheckDependenciesInTheWriteEvenWhenTheCallerSawAnEarlierEmptyState() {
+        // These lightweight legacy fixtures have no FK declarations. The guarded write
+        // must protect historical entries independently of an earlier service check.
+        categoryRepository.deleteById(1);
+        assertNotNull(categoryRepository.findById(1));
+        subcategoryRepository.deleteById(1);
+        assertNotNull(subcategoryRepository.findById(1));
+        assertEquals(1, entryRepository.findAll().size());
+
+        subcategoryRepository.deleteById(2);
+        assertNull(subcategoryRepository.findById(2));
+        categoryRepository.deleteById(2);
+        assertNull(categoryRepository.findById(2));
     }
 }

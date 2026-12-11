@@ -1,4 +1,4 @@
-import { fireEvent, render, screen, waitFor } from '@testing-library/react'
+import { act, fireEvent, render, screen, waitFor } from '@testing-library/react'
 import { beforeEach, describe, expect, it, vi } from 'vitest'
 
 import { getLatestEntries } from '../api/entryApi'
@@ -43,5 +43,33 @@ describe('LatestEntries', () => {
         expect(await screen.findByText('Historisch')).toBeInTheDocument()
         expect(screen.getByText('Unbekannt')).toBeInTheDocument()
         await waitFor(() => expect(getLatestEntries).toHaveBeenLastCalledWith(15, 'all'))
+    })
+
+    it('keeps the selected scope when an older request finishes afterwards', async () => {
+        let resolveMine
+        getLatestEntries.mockImplementation((_limit, scope) => scope === 'mine'
+            ? new Promise(resolve => { resolveMine = resolve })
+            : Promise.resolve([{ ...ownEntry, description: 'Gemeinsamer Eintrag' }]))
+        render(<LatestEntries />)
+        fireEvent.click(screen.getByRole('button', { name: 'Alle' }))
+        await screen.findByText('Gemeinsamer Eintrag')
+
+        await act(async () => { resolveMine([ownEntry]) })
+
+        expect(screen.getByText('Gemeinsamer Eintrag')).toBeInTheDocument()
+        expect(screen.queryByText('Eigener Eintrag')).not.toBeInTheDocument()
+        expect(screen.getByRole('button', { name: 'Alle' })).toHaveAttribute('aria-pressed', 'true')
+    })
+
+    it('shows a loading failure separately from an empty history and recovers after switching scope', async () => {
+        getLatestEntries.mockRejectedValueOnce(new Error('Offline'))
+        render(<LatestEntries />)
+
+        expect(await screen.findByRole('alert')).toHaveTextContent('Die letzten Einträge konnten nicht geladen werden.')
+        expect(screen.queryByText('Noch keine eigenen Einträge vorhanden.')).not.toBeInTheDocument()
+
+        fireEvent.click(screen.getByRole('button', { name: 'Alle' }))
+        expect(await screen.findByText('Eigener Eintrag')).toBeInTheDocument()
+        expect(screen.queryByRole('alert')).not.toBeInTheDocument()
     })
 })

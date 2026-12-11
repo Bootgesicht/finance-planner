@@ -1,16 +1,11 @@
-# React + Vite
+# Finance Planner frontend
 
-This template provides a minimal setup to get React working in Vite with HMR and some ESLint rules.
+The React application uses Vite, Bootstrap and Chart.js. In this directory, install the locked
+dependencies with `npm ci`, then run `npm run dev`. The default frontend origin is
+`http://localhost:5173`, with the Spring Boot API at `http://localhost:8080`.
 
-Currently, two official plugins are available:
+`src/pages` contains the routed views. `src/components` contains reusable form, chart and table
+components. `src/api` owns server requests and `src/auth` holds the current login session.
 
-- [@vitejs/plugin-react](https://github.com/vitejs/vite-plugin-react/blob/main/packages/plugin-react) uses [Oxc](https://oxc.rs)
-- [@vitejs/plugin-react-swc](https://github.com/vitejs/vite-plugin-react/blob/main/packages/plugin-react-swc) uses [SWC](https://swc.rs/)
-
-## React Compiler
-
-The React Compiler is not enabled on this template because of its impact on dev & build performances. To add it, see [this documentation](https://react.dev/learn/react-compiler/installation).
-
-## Expanding the ESLint configuration
-
-If you are developing a production application, we recommend using TypeScript with type-aware lint rules enabled. Check out the [TS template](https://github.com/vitejs/vite/tree/main/packages/create-vite/template-react-ts) for information on how to integrate TypeScript and [`typescript-eslint`](https://typescript-eslint.io) in your project.
+Run `npm test` for component and API tests, `npm run lint` for ESLint and `npm run build` for
+the production bundle. See the [project README](../README.md) for authentication and configuration.

@@ -1,33 +1,9 @@
-import { useCallback, useEffect, useMemo, useRef, useState } from 'react'
-import {
-    getAnalyticsOverview,
-    getCategorySummary,
-    getIncomeSummary,
-    getLongTermAnalytics,
-    getMonthlyBalance,
-    getPersonSummary,
-    getSavingsSummary,
-    getSubcategorySummary
-} from '../api/analyticsApi'
-import AnalyticsDoughnutChart from '../components/AnalyticsDoughnutChart'
-import AnalyticsAverageCards from '../components/AnalyticsAverageCards'
+import { useEffect, useMemo, useRef, useState } from 'react'
+import AnalyticsBalanceSection from '../components/AnalyticsBalanceSection'
+import AnalyticsSummarySection from '../components/AnalyticsSummarySection'
 import AnalyticsTrendSection from '../components/AnalyticsTrendSection'
+import useAnalyticsData from '../hooks/useAnalyticsData'
 import './AnalyticsPage.css'
-
-const EMPTY_OVERVIEW = {
-    income: 0,
-    expenses: 0,
-    savings: 0,
-    balanceBeforeSavings: 0,
-    freeBalanceAfterSavings: 0
-}
-
-const EMPTY_SAVINGS = {
-    items: [],
-    bookedSavings: 0,
-    freeSurplus: 0,
-    totalAmount: 0
-}
 
 function getCurrentYearRange() {
     const year = new Date().getFullYear()
@@ -37,21 +13,6 @@ function getCurrentYearRange() {
 function parseLocalDate(dateString) {
     const [year, month, day] = dateString.split('-').map(Number)
     return new Date(year, month - 1, day)
-}
-
-function formatAmount(amount) {
-    return Number(amount || 0).toLocaleString('de-DE', {
-        minimumFractionDigits: 2,
-        maximumFractionDigits: 2
-    })
-}
-
-function formatMonth(monthString) {
-    const [year, month] = monthString.split('-').map(Number)
-    return new Date(year, month - 1, 1).toLocaleDateString('de-DE', {
-        month: 'long',
-        year: 'numeric'
-    })
 }
 
 function formatPeriodLabel(from, to) {
@@ -68,124 +29,19 @@ function formatPeriodLabel(from, to) {
     return `${fromDate.toLocaleDateString('de-DE', options)} – ${toDate.toLocaleDateString('de-DE', options)}`
 }
 
-function getBalanceClass(value) {
-    if (value > 0) return 'text-success fw-semibold'
-    if (value < 0) return 'text-danger fw-semibold'
-    return ''
-}
-
-function BalanceCard({ label, value, color, balance }) {
-    const effectiveColor = balance ? (value < 0 ? 'danger' : 'success') : color
-
-    return (
-        <div className="col">
-            <div className={`card h-100 border-${effectiveColor}`}>
-                <div className="card-body">
-                    <p className="text-muted mb-1">{label}</p>
-                    <h4 className={`${balance ? getBalanceClass(value) : `text-${color}`} mb-0`}>
-                        {formatAmount(value)} €
-                    </h4>
-                </div>
-            </div>
-        </div>
-    )
-}
-
 function AnalyticsPage() {
     const analyticsPageRef = useRef(null)
     const [initialRange] = useState(getCurrentYearRange)
     const [fromDate, setFromDate] = useState(initialRange.from)
     const [toDate, setToDate] = useState(initialRange.to)
-    const [appliedRange, setAppliedRange] = useState(initialRange)
-    const [overview, setOverview] = useState(EMPTY_OVERVIEW)
-    const [monthlyBalance, setMonthlyBalance] = useState([])
-    const [categorySummary, setCategorySummary] = useState([])
-    const [subcategorySummary, setSubcategorySummary] = useState([])
-    const [personSummary, setPersonSummary] = useState([])
-    const [savingsSummary, setSavingsSummary] = useState(EMPTY_SAVINGS)
-    const [incomeSubcategorySummary, setIncomeSubcategorySummary] = useState([])
-    const [incomePersonSummary, setIncomePersonSummary] = useState([])
+    const {
+        overview, monthlyBalance, categorySummary, subcategorySummary, personSummary,
+        savingsItems: savingsSummaryItems, incomeSubcategoryItems, incomePersonItems,
+        appliedRange, loading, loaded, errorMessage: loadError, history, loadRange
+    } = useAnalyticsData(initialRange)
     const [incomeMode, setIncomeMode] = useState('subcategory')
-    const [longTermAnalytics, setLongTermAnalytics] = useState(null)
-    const [longTermLoading, setLongTermLoading] = useState(true)
-    const [longTermError, setLongTermError] = useState('')
+    const [validationError, setValidationError] = useState('')
     const [showBackToTop, setShowBackToTop] = useState(() => window.scrollY > 600)
-    const [errorMessage, setErrorMessage] = useState('')
-    const [successMessage, setSuccessMessage] = useState('')
-    const [loading, setLoading] = useState(false)
-
-    const loadAnalytics = useCallback(async (from, to) => {
-        setLoading(true)
-        setErrorMessage('')
-        setSuccessMessage('')
-
-        try {
-            const [
-                overviewData,
-                monthlyData,
-                categoryData,
-                subcategoryData,
-                personData,
-                savingsData,
-                incomeSubcategoryData,
-                incomePersonData
-            ] =
-                await Promise.all([
-                    getAnalyticsOverview(from, to),
-                    getMonthlyBalance(from, to),
-                    getCategorySummary(from, to, 'EXPENSE'),
-                    getSubcategorySummary(from, to, 'EXPENSE'),
-                    getPersonSummary(from, to),
-                    getSavingsSummary(from, to),
-                    getIncomeSummary(from, to, 'subcategory'),
-                    getIncomeSummary(from, to, 'person')
-                ])
-
-            setOverview({ ...EMPTY_OVERVIEW, ...overviewData })
-            setMonthlyBalance(Array.isArray(monthlyData) ? monthlyData : [])
-            setCategorySummary(Array.isArray(categoryData) ? categoryData : [])
-            setSubcategorySummary(Array.isArray(subcategoryData) ? subcategoryData : [])
-            setPersonSummary(Array.isArray(personData) ? personData : [])
-            setSavingsSummary({ ...EMPTY_SAVINGS, ...savingsData })
-            setIncomeSubcategorySummary(
-                Array.isArray(incomeSubcategoryData?.items) ? incomeSubcategoryData.items : []
-            )
-            setIncomePersonSummary(Array.isArray(incomePersonData?.items) ? incomePersonData.items : [])
-            setAppliedRange({ from, to })
-            setSuccessMessage(`Auswertung für ${formatPeriodLabel(from, to)} geladen.`)
-        } catch (error) {
-            console.error('Error loading analytics:', error)
-            setErrorMessage('Die Auswertung konnte nicht geladen werden.')
-        } finally {
-            setLoading(false)
-        }
-    }, [])
-
-    useEffect(() => {
-        // Initial data loading is the effect's external synchronization task.
-        // eslint-disable-next-line react-hooks/set-state-in-effect
-        loadAnalytics(initialRange.from, initialRange.to)
-    }, [initialRange, loadAnalytics])
-
-    useEffect(() => {
-        let isActive = true
-
-        getLongTermAnalytics()
-            .then(data => {
-                if (isActive) setLongTermAnalytics(data)
-            })
-            .catch(error => {
-                console.error('Error loading long-term analytics:', error)
-                if (isActive) setLongTermError('Die langfristige Entwicklung konnte nicht geladen werden.')
-            })
-            .finally(() => {
-                if (isActive) setLongTermLoading(false)
-            })
-
-        return () => {
-            isActive = false
-        }
-    }, [])
 
     useEffect(() => {
         function handleScroll() {
@@ -217,31 +73,32 @@ function AnalyticsPage() {
         averagePerMonth: person.averagePerMonth
     })), [personSummary])
 
-    const savingsItems = useMemo(() => (Array.isArray(savingsSummary.items) ? savingsSummary.items : [])
+    const savingsItems = useMemo(() => savingsSummaryItems
         .map(item => ({
             id: item.id,
             label: item.name,
             amount: item.totalAmount,
             averagePerMonth: item.averagePerMonth
-        })), [savingsSummary.items])
+        })), [savingsSummaryItems])
 
     const incomeItems = useMemo(() => {
-        const source = incomeMode === 'subcategory' ? incomeSubcategorySummary : incomePersonSummary
+        const source = incomeMode === 'subcategory' ? incomeSubcategoryItems : incomePersonItems
         return source.map(item => ({
             id: item.id,
             label: item.name,
             amount: item.totalAmount,
             averagePerMonth: item.averagePerMonth
         }))
-    }, [incomeMode, incomePersonSummary, incomeSubcategorySummary])
+    }, [incomeMode, incomePersonItems, incomeSubcategoryItems])
 
     function handleSubmit(event) {
         event.preventDefault()
         if (!fromDate || !toDate || fromDate > toDate) {
-            setErrorMessage('Das Von-Datum darf nicht nach dem Bis-Datum liegen.')
+            setValidationError('Das Von-Datum darf nicht nach dem Bis-Datum liegen.')
             return
         }
-        loadAnalytics(fromDate, toDate)
+        setValidationError('')
+        loadRange(fromDate, toDate)
     }
 
     function selectCurrentYear() {
@@ -255,6 +112,8 @@ function AnalyticsPage() {
     }
 
     const periodLabel = formatPeriodLabel(appliedRange.from, appliedRange.to)
+    const errorMessage = validationError || loadError
+    const successMessage = loaded && !validationError ? `Auswertung für ${periodLabel} geladen.` : ''
 
     return (
         <div id="analytics-page-top" className="container mt-4 pb-5" ref={analyticsPageRef}>
@@ -315,185 +174,75 @@ function AnalyticsPage() {
                 </div>
             </div>
 
-            <section aria-labelledby="overview-heading" className="mt-4">
-                <h5 id="overview-heading" className="mb-3">Übersicht {periodLabel}</h5>
-                <div className="row row-cols-1 row-cols-md-2 row-cols-xl-5 g-3">
-                    <BalanceCard label="Einkommen" value={overview.income} color="success" />
-                    <BalanceCard label="Ausgaben" value={overview.expenses} color="danger" />
-                    <BalanceCard label="Sparen" value={overview.savings} color="info" />
-                    <BalanceCard label="Saldo vor Sparen" value={overview.balanceBeforeSavings} balance />
-                    <BalanceCard label="Freier Saldo" value={overview.freeBalanceAfterSavings} balance />
-                </div>
-            </section>
+            <AnalyticsBalanceSection overview={overview} monthlyBalance={monthlyBalance} periodLabel={periodLabel} />
 
-            <section id="monthly-balance" className="card mt-4 analytics-section">
-                <div className="card-body">
-                    <h5 className="card-title mb-3">Monats-Saldo</h5>
-                    {monthlyBalance.length === 0 ? (
-                        <p className="text-muted mb-0">Für den ausgewählten Zeitraum sind keine Monatsdaten vorhanden.</p>
-                    ) : (
-                        <div className="table-responsive">
-                            <table className="table table-sm align-middle">
-                                <thead><tr>
-                                    <th>Monat</th><th className="text-end">Einkommen</th>
-                                    <th className="text-end">Ausgaben</th><th className="text-end">Sparen</th>
-                                    <th className="text-end">Saldo vor Sparen</th><th className="text-end">Freier Saldo</th>
-                                </tr></thead>
-                                <tbody>{monthlyBalance.map(month => (
-                                    <tr key={month.month}>
-                                        <td>{formatMonth(month.month)}</td>
-                                        <td className="text-end text-success">{formatAmount(month.income)} €</td>
-                                        <td className="text-end text-danger">{formatAmount(month.expenses)} €</td>
-                                        <td className="text-end text-info">{formatAmount(month.savings)} €</td>
-                                        <td className={`text-end ${getBalanceClass(month.balanceBeforeSavings)}`}>
-                                            {formatAmount(month.balanceBeforeSavings)} €
-                                        </td>
-                                        <td className={`text-end ${getBalanceClass(month.freeBalanceAfterSavings)}`}>
-                                            {formatAmount(month.freeBalanceAfterSavings)} €
-                                        </td>
-                                    </tr>
-                                ))}</tbody>
-                            </table>
-                        </div>
-                    )}
-                </div>
-            </section>
-
-            <section id="category-summary" className="card mt-4 analytics-section">
-                <div className="card-body">
-                    <h5 className="card-title mb-2">Ausgaben nach Kategorien</h5>
-                    <p className="text-muted mb-4">Zeitraum: {periodLabel}</p>
-                    {categoryItems.length === 0 ? (
-                        <p className="text-muted mb-0">Für den ausgewählten Zeitraum sind keine Ausgaben vorhanden.</p>
-                    ) : (
-                        <>
-                            <AnalyticsDoughnutChart items={categoryItems}
-                                ariaLabel="Ausgaben nach Kategorien als Doughnut-Diagramm" />
-                            <AnalyticsAverageCards items={categoryItems}
-                                heading="Monatlicher Durchschnitt nach Kategorie"
-                                ariaLabel="Durchschnittsausgaben nach Kategorien" />
-                        </>
-                    )}
-                </div>
-            </section>
-
-            <section id="subcategory-summary" className="card mt-4 analytics-section">
-                <div className="card-body">
-                    <h5 className="card-title mb-2">Ausgaben nach Subkategorien</h5>
-                    <p className="text-muted mb-4">Zeitraum: {periodLabel}</p>
-                    {subcategoryItems.length === 0 ? (
-                        <p className="text-muted mb-0">
-                            Für den ausgewählten Zeitraum sind keine Ausgaben nach Subkategorien vorhanden.
-                        </p>
-                    ) : (
-                        <>
-                            <AnalyticsDoughnutChart items={subcategoryItems}
-                                ariaLabel="Ausgaben nach Subkategorien als Doughnut-Diagramm" />
-                            <AnalyticsAverageCards items={subcategoryItems}
-                                heading="Monatlicher Durchschnitt nach Subkategorie"
-                                ariaLabel="Durchschnittsausgaben nach Subkategorien" />
-                        </>
-                    )}
-                </div>
-            </section>
-
-            <section id="person-summary" className="card mt-4 analytics-section">
-                <div className="card-body">
-                    <h5 className="card-title mb-2">Ausgaben nach Personen</h5>
-                    <p className="text-muted mb-4">Zeitraum: {periodLabel}</p>
-                    {personItems.length === 0 ? (
-                        <p className="text-muted mb-0">
-                            Für den ausgewählten Zeitraum sind keine personenbezogenen Ausgaben vorhanden.
-                        </p>
-                    ) : (
-                        <>
-                            <AnalyticsDoughnutChart items={personItems}
-                                ariaLabel="Ausgaben nach Personen als Doughnut-Diagramm" />
-                            <AnalyticsAverageCards items={personItems}
-                                heading="Monatlicher Durchschnitt nach Person"
-                                ariaLabel="Durchschnittsausgaben nach Personen" />
-                        </>
-                    )}
-                </div>
-            </section>
-
-            <section id="savings-summary" className="card mt-4 analytics-section">
-                <div className="card-body">
-                    <h5 className="card-title mb-2">Sparen &amp; Investieren</h5>
-                    <p className="text-muted mb-4">Zeitraum: {periodLabel}</p>
-                    {savingsItems.length === 0 ? (
-                        <p className="text-muted mb-0">
-                            Für den ausgewählten Zeitraum sind keine Sparbeträge vorhanden.
-                        </p>
-                    ) : (
-                        <>
-                            <AnalyticsDoughnutChart items={savingsItems}
-                                ariaLabel="Sparen und Investieren als Doughnut-Diagramm" />
-                            <AnalyticsAverageCards items={savingsItems}
-                                heading="Monatlicher Durchschnitt für Sparen und Investieren"
-                                ariaLabel="Durchschnitt für Sparen und Investieren" />
-                        </>
-                    )}
-                </div>
-            </section>
-
-            <section id="income-summary" className="card mt-4 analytics-section">
-                <div className="card-body">
-                    <div className="d-flex justify-content-between align-items-start flex-wrap gap-3 mb-2">
-                        <h5 className="card-title mb-0">Einnahmen</h5>
-                        <div className="btn-group btn-group-sm" role="group" aria-label="Einnahmen gruppieren nach">
-                            <button
-                                type="button"
-                                className={`btn ${incomeMode === 'subcategory' ? 'btn-primary' : 'btn-outline-primary'}`}
-                                aria-pressed={incomeMode === 'subcategory'}
-                                onClick={() => setIncomeMode('subcategory')}
-                            >
-                                Subkategorien
-                            </button>
-                            <button
-                                type="button"
-                                className={`btn ${incomeMode === 'person' ? 'btn-primary' : 'btn-outline-primary'}`}
-                                aria-pressed={incomeMode === 'person'}
-                                onClick={() => setIncomeMode('person')}
-                            >
-                                Personen
-                            </button>
-                        </div>
+            <AnalyticsSummarySection
+                id="category-summary" title="Ausgaben nach Kategorien" periodLabel={periodLabel} items={categoryItems}
+                emptyMessage="Für den ausgewählten Zeitraum sind keine Ausgaben vorhanden."
+                chartLabel="Ausgaben nach Kategorien als Doughnut-Diagramm"
+                averageHeading="Monatlicher Durchschnitt nach Kategorie"
+                averageLabel="Durchschnittsausgaben nach Kategorien"
+            />
+            <AnalyticsSummarySection
+                id="subcategory-summary" title="Ausgaben nach Subkategorien" periodLabel={periodLabel} items={subcategoryItems}
+                emptyMessage="Für den ausgewählten Zeitraum sind keine Ausgaben nach Subkategorien vorhanden."
+                chartLabel="Ausgaben nach Subkategorien als Doughnut-Diagramm"
+                averageHeading="Monatlicher Durchschnitt nach Subkategorie"
+                averageLabel="Durchschnittsausgaben nach Subkategorien"
+            />
+            <AnalyticsSummarySection
+                id="person-summary" title="Ausgaben nach Personen" periodLabel={periodLabel} items={personItems}
+                emptyMessage="Für den ausgewählten Zeitraum sind keine personenbezogenen Ausgaben vorhanden."
+                chartLabel="Ausgaben nach Personen als Doughnut-Diagramm"
+                averageHeading="Monatlicher Durchschnitt nach Person"
+                averageLabel="Durchschnittsausgaben nach Personen"
+            />
+            <AnalyticsSummarySection
+                id="savings-summary" title="Sparen & Investieren" periodLabel={periodLabel} items={savingsItems}
+                emptyMessage="Für den ausgewählten Zeitraum sind keine Sparbeträge vorhanden."
+                chartLabel="Sparen und Investieren als Doughnut-Diagramm"
+                averageHeading="Monatlicher Durchschnitt für Sparen und Investieren"
+                averageLabel="Durchschnitt für Sparen und Investieren"
+            />
+            <AnalyticsSummarySection
+                id="income-summary" title="Einnahmen" periodLabel={periodLabel} items={incomeItems}
+                emptyMessage={incomeMode === 'subcategory'
+                    ? 'Für den ausgewählten Zeitraum sind keine Einnahmen vorhanden.'
+                    : 'Für den ausgewählten Zeitraum sind keine personenbezogenen Einnahmen vorhanden.'}
+                chartLabel={`Einnahmen nach ${incomeMode === 'subcategory' ? 'Subkategorien' : 'Personen'} als Doughnut-Diagramm`}
+                averageHeading={`Monatlicher Durchschnitt nach ${incomeMode === 'subcategory' ? 'Subkategorie' : 'Person'}`}
+                averageLabel={`Durchschnittseinnahmen nach ${incomeMode === 'subcategory' ? 'Subkategorien' : 'Personen'}`}
+                controls={
+                    <div className="btn-group btn-group-sm" role="group" aria-label="Einnahmen gruppieren nach">
+                        <button type="button"
+                            className={`btn ${incomeMode === 'subcategory' ? 'btn-primary' : 'btn-outline-primary'}`}
+                            aria-pressed={incomeMode === 'subcategory'} onClick={() => setIncomeMode('subcategory')}>
+                            Subkategorien
+                        </button>
+                        <button type="button"
+                            className={`btn ${incomeMode === 'person' ? 'btn-primary' : 'btn-outline-primary'}`}
+                            aria-pressed={incomeMode === 'person'} onClick={() => setIncomeMode('person')}>
+                            Personen
+                        </button>
                     </div>
-                    <p className="text-muted mb-4">Zeitraum: {periodLabel}</p>
-                    {incomeItems.length === 0 ? (
-                        <p className="text-muted mb-0">
-                            {incomeMode === 'subcategory'
-                                ? 'Für den ausgewählten Zeitraum sind keine Einnahmen vorhanden.'
-                                : 'Für den ausgewählten Zeitraum sind keine personenbezogenen Einnahmen vorhanden.'}
-                        </p>
-                    ) : (
-                        <>
-                            <AnalyticsDoughnutChart items={incomeItems}
-                                ariaLabel={`Einnahmen nach ${incomeMode === 'subcategory' ? 'Subkategorien' : 'Personen'} als Doughnut-Diagramm`} />
-                            <AnalyticsAverageCards items={incomeItems}
-                                heading={`Monatlicher Durchschnitt nach ${incomeMode === 'subcategory' ? 'Subkategorie' : 'Person'}`}
-                                ariaLabel={`Durchschnittseinnahmen nach ${incomeMode === 'subcategory' ? 'Subkategorien' : 'Personen'}`} />
-                        </>
-                    )}
-                </div>
-            </section>
+                }
+            />
 
             <AnalyticsTrendSection
                 id="long-term-income"
                 title="Langfristige Einnahmenentwicklung"
-                trend={longTermAnalytics?.income}
+                trend={history.data?.income}
                 allowPersonMode
-                loading={longTermLoading}
-                errorMessage={longTermError}
+                loading={history.loading}
+                errorMessage={history.errorMessage}
             />
 
             <AnalyticsTrendSection
                 id="long-term-expenses"
                 title="Langfristige Ausgabenentwicklung"
-                trend={longTermAnalytics?.expenses}
-                loading={longTermLoading}
-                errorMessage={longTermError}
+                trend={history.data?.expenses}
+                loading={history.loading}
+                errorMessage={history.errorMessage}
             />
 
             <section id="year-comparison" className="card mt-4 analytics-section">

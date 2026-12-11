@@ -115,6 +115,26 @@ class EntryRepositoryAuditTest {
         assertEquals("Annina", annina.get(0).getCreatedByDisplayName());
     }
 
+    @Test
+    void writesRecheckArchiveStatusButHistoricalEntriesCanKeepTheirAssignment() throws Exception {
+        repository.save(entryForUsers(1, 1));
+        try (Connection connection = databaseConnection.getConnection(); Statement statement = connection.createStatement()) {
+            statement.executeUpdate("UPDATE categories SET archived = 1 WHERE id = 1");
+            statement.executeUpdate("INSERT INTO categories VALUES (2, 'Alt', 'EXPENSE', 1)");
+            statement.executeUpdate("INSERT INTO subcategories VALUES (2, 2, 'Alt', 0)");
+        }
+
+        repository.save(entryForUsers(2, 2));
+        assertEquals(2, repository.findAll().size());
+        repository.updateById(2, new Entry(2, LocalDate.of(2026, 2, 1), 30, "Unzulässiger Wechsel",
+                2, 1, null, null, null, 1, 2));
+        assertEquals(1, repository.findById(2).getSubcategoryId());
+
+        repository.updateById(2, entryForUsers(1, 2));
+        assertEquals(2, repository.findById(2).getUpdatedByUserId());
+        assertEquals(1, repository.findById(2).getCreatedByUserId());
+    }
+
     private Entry entryForUsers(int creatorId, int updaterId) {
         return new Entry(0, LocalDate.of(2026, 1, creatorId), 20, "Neu " + creatorId,
                 1, 1, null, null, null, creatorId, updaterId);

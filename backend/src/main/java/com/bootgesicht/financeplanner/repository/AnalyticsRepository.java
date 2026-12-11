@@ -66,7 +66,7 @@ public class AnalyticsRepository {
                 }
             }
         } catch (SQLException error) {
-            throw new IllegalStateException("Analytics overview could not be loaded", error);
+            throw new RepositoryException("Analytics overview could not be loaded", error);
         }
 
         return new AnalyticsOverviewResponse(0, 0, 0, 0, 0);
@@ -114,7 +114,7 @@ public class AnalyticsRepository {
                 }
             }
         } catch (SQLException error) {
-            throw new IllegalStateException("Monthly analytics could not be loaded", error);
+            throw new RepositoryException("Monthly analytics could not be loaded", error);
         }
 
         return balances;
@@ -151,7 +151,7 @@ public class AnalyticsRepository {
                 }
             }
         } catch (SQLException error) {
-            throw new IllegalStateException("Category analytics could not be loaded", error);
+            throw new RepositoryException("Category analytics could not be loaded", error);
         }
 
         return summaries;
@@ -196,7 +196,7 @@ public class AnalyticsRepository {
                 }
             }
         } catch (SQLException error) {
-            throw new IllegalStateException("Subcategory analytics could not be loaded", error);
+            throw new RepositoryException("Subcategory analytics could not be loaded", error);
         }
 
         return summaries;
@@ -234,7 +234,7 @@ public class AnalyticsRepository {
                 }
             }
         } catch (SQLException error) {
-            throw new IllegalStateException("Monthly trend analytics could not be loaded", error);
+            throw new RepositoryException("Monthly trend analytics could not be loaded", error);
         }
 
         return points;
@@ -271,7 +271,7 @@ public class AnalyticsRepository {
                         result.getDouble("total_amount")));
             }
         } catch (SQLException error) {
-            throw new IllegalStateException("Monthly income trends by person could not be loaded", error);
+            throw new RepositoryException("Monthly income trends by person could not be loaded", error);
         }
 
         return new ArrayList<>(seriesById.values());
@@ -306,7 +306,7 @@ public class AnalyticsRepository {
                 }
             }
         } catch (SQLException error) {
-            throw new IllegalStateException("Person analytics could not be loaded", error);
+            throw new RepositoryException("Person analytics could not be loaded", error);
         }
 
         return summaries;

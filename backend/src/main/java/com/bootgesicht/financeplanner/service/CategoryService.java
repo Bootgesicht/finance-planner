@@ -21,25 +21,12 @@ public class CategoryService {
         this.categoryRepository = categoryRepository;
     }
 
-    public List<Category> getAllCategories() {
-        return getAllCategories(false);
-    }
-
     public List<Category> getAllCategories(boolean includeArchived) {
         return categoryRepository.findAll(includeArchived);
     }
 
     public Category getCategoryById(int id) {
         return requireCategory(id);
-    }
-
-    public Category getCategoryByName(String name) {
-        return categoryRepository.findByName(name);
-    }
-
-    public void createCategory(Category category) {
-        ensureUniqueName(category.getCategoryName(), null);
-        categoryRepository.save(category);
     }
 
     public void createCategory(CategoryRequest request) {
@@ -88,7 +75,10 @@ public class CategoryService {
         if (!impact.deletable()) {
             throw new ResponseStatusException(HttpStatus.CONFLICT, impact.reason());
         }
-        categoryRepository.deleteById(id);
+        if (!categoryRepository.deleteById(id)) {
+            throw new ResponseStatusException(HttpStatus.CONFLICT,
+                    "Die Kategorie wurde zwischenzeitlich geändert oder wird wieder verwendet. Bitte neu laden.");
+        }
     }
 
     private Category requireCategory(int id) {

@@ -84,11 +84,23 @@ class CategoryServiceTest {
     @Test
     void structurallyFreeCategoryCanBeDeleted() {
         when(repository.findById(1)).thenReturn(new Category(1, "Test", CategoryKind.EXPENSE));
+        when(repository.deleteById(1)).thenReturn(true);
 
         DeletionImpactResponse impact = service.getDeletionImpact(1);
         service.deleteCategoryById(1);
 
         assertEquals(true, impact.deletable());
         verify(repository).deleteById(1);
+    }
+
+    @Test
+    void dependencyAddedAfterTheImpactCheckReturnsConflict() {
+        when(repository.findById(1)).thenReturn(new Category(1, "Test", CategoryKind.EXPENSE));
+        when(repository.deleteById(1)).thenReturn(false);
+
+        ResponseStatusException exception = assertThrows(ResponseStatusException.class,
+                () -> service.deleteCategoryById(1));
+
+        assertEquals(HttpStatus.CONFLICT, exception.getStatusCode());
     }
 }

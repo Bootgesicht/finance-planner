@@ -13,16 +13,14 @@ export function getSubcategoriesByCategoryId(categoryId, includeArchived = false
 export function createSubcategory(subcategory) {
     return apiRequest('/subcategories', {
         method: 'POST',
-        headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify(subcategory)
+        json: subcategory
     })
 }
 
 export function renameSubcategory(id, name) {
     return apiRequest(`/subcategories/${id}`, {
         method: 'PUT',
-        headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({ name })
+        json: { name }
     })
 }
 

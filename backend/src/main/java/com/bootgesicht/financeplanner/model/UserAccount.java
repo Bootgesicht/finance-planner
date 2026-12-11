@@ -1,5 +1,7 @@
 package com.bootgesicht.financeplanner.model;
 
+import com.fasterxml.jackson.annotation.JsonIgnore;
+
 public class UserAccount {
 
     private final int id;
@@ -24,6 +26,7 @@ public class UserAccount {
         return username;
     }
 
+    @JsonIgnore
     public String getPasswordHash() {
         return passwordHash;
     }

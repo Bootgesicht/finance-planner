@@ -10,7 +10,10 @@ import java.time.LocalDateTime;
 import java.util.ArrayList;
 import java.util.List;
 
+
 import org.springframework.stereotype.Repository;
+
+
 
 import com.bootgesicht.financeplanner.dto.EntryOverviewResponse;
 import com.bootgesicht.financeplanner.dto.LatestEntryResponse;
@@ -19,139 +22,51 @@ import com.bootgesicht.financeplanner.model.Entry;
 @Repository
 public class EntryRepository {
 
-    private DatabaseConnection databaseConnection;
+    private final DatabaseConnection databaseConnection;
 
     public EntryRepository(DatabaseConnection databaseConnection) {
         this.databaseConnection = databaseConnection;
     }
 
     public List<Entry> findAll() {
-        List<Entry> entries = new ArrayList<>();
-
-        String sql = """
-                SELECT id, entry_date, amount, description, subcategory_id, person_id, note,
-                       created_at, updated_at, created_by_user_id, updated_by_user_id
-                FROM entries
-                """;
-
-        try (
-                Connection conn = databaseConnection.getConnection();
-                PreparedStatement ps = conn.prepareStatement(sql);
-                ResultSet rs = ps.executeQuery()) {
-            while (rs.next()) {
-                entries.add(mapRowToEntry(rs));
-            }
-        } catch (SQLException e) {
-            throw new RepositoryException("Die Einträge konnten nicht geladen werden.", e);
-        }
-
-        return entries;
+        return findEntries("");
     }
 
     public Entry findById(int id) {
-        String sql = """
-                SELECT id, entry_date, amount, description, subcategory_id, person_id, note,
-                       created_at, updated_at, created_by_user_id, updated_by_user_id
-                FROM entries
-                WHERE id = ?
-                """;
-
-        try (
-                Connection conn = databaseConnection.getConnection();
-                PreparedStatement ps = conn.prepareStatement(sql)) {
-            ps.setInt(1, id);
-
-            try (ResultSet rs = ps.executeQuery()) {
-                if (rs.next()) {
-                    return mapRowToEntry(rs);
-                }
-            }
-        } catch (SQLException e) {
-            throw new RepositoryException("Der Eintrag konnte nicht geladen werden.", e);
-        }
-
-        return null;
+        List<Entry> entries = findEntries("WHERE id = ?", id);
+        return entries.isEmpty() ? null : entries.get(0);
     }
 
     public List<Entry> findBySubcategoryId(int subcategoryId) {
-        List<Entry> entries = new ArrayList<>();
-
-        String sql = """
-                SELECT id, entry_date, amount, description, subcategory_id, person_id, note,
-                       created_at, updated_at, created_by_user_id, updated_by_user_id
-                FROM entries
-                WHERE subcategory_id = ?
-                """;
-
-        try (
-                Connection conn = databaseConnection.getConnection();
-                PreparedStatement ps = conn.prepareStatement(sql)) {
-            ps.setInt(1, subcategoryId);
-
-            try (ResultSet rs = ps.executeQuery()) {
-                while (rs.next()) {
-                    entries.add(mapRowToEntry(rs));
-                }
-            }
-        } catch (SQLException e) {
-            throw new RepositoryException("Die Einträge konnten nicht nach Subkategorie geladen werden.", e);
-        }
-
-        return entries;
+        return findEntries("WHERE subcategory_id = ?", subcategoryId);
     }
 
     public List<Entry> findByPersonId(int personId) {
-        List<Entry> entries = new ArrayList<>();
-
-        String sql = """
-                SELECT id, entry_date, amount, description, subcategory_id, person_id, note,
-                       created_at, updated_at, created_by_user_id, updated_by_user_id
-                FROM entries
-                WHERE person_id = ?
-                """;
-
-        try (
-                Connection conn = databaseConnection.getConnection();
-                PreparedStatement ps = conn.prepareStatement(sql)) {
-            ps.setInt(1, personId);
-
-            try (ResultSet rs = ps.executeQuery()) {
-                while (rs.next()) {
-                    entries.add(mapRowToEntry(rs));
-                }
-            }
-        } catch (SQLException e) {
-            throw new RepositoryException("Die Einträge konnten nicht nach Person geladen werden.", e);
-        }
-
-        return entries;
+        return findEntries("WHERE person_id = ?", personId);
     }
 
-    public List<Entry> findByDateBetween(String entryDateOne, String entryDateTwo) {
-        List<Entry> entries = new ArrayList<>();
+    public List<Entry> findByDateBetween(String from, String to) {
+        return findEntries("WHERE entry_date BETWEEN ? AND ?", from, to);
+    }
 
+    private List<Entry> findEntries(String condition, Object... parameters) {
         String sql = """
                 SELECT id, entry_date, amount, description, subcategory_id, person_id, note,
                        created_at, updated_at, created_by_user_id, updated_by_user_id
                 FROM entries
-                WHERE entry_date BETWEEN ? AND ?
-                """;
-
-        try (
-                Connection conn = databaseConnection.getConnection();
-                PreparedStatement ps = conn.prepareStatement(sql)) {
-            ps.setString(1, entryDateOne);
-            ps.setString(2, entryDateTwo);
-
-            try (ResultSet rs = ps.executeQuery()) {
-                while (rs.next()) {
-                    entries.add(mapRowToEntry(rs));
-                }
+                """ + condition;
+        List<Entry> entries = new ArrayList<>();
+        try (Connection connection = databaseConnection.getConnection();
+                PreparedStatement statement = connection.prepareStatement(sql)) {
+            for (int index = 0; index < parameters.length; index++) {
+                statement.setObject(index + 1, parameters[index]);
             }
-        } catch (SQLException e) {
-            throw new RepositoryException("Die Einträge konnten nicht nach Zeitraum geladen werden.", e);
+            try (ResultSet resultSet = statement.executeQuery()) {
+                while (resultSet.next()) entries.add(mapRowToEntry(resultSet));
+            }
+        } catch (SQLException exception) {
+            throw new RepositoryException("Die Einträge konnten nicht geladen werden.", exception);
         }
-
         return entries;
     }
 
@@ -325,13 +240,16 @@ public class EntryRepository {
         return entries;
     }
 
-    public void save(Entry entry) {
+    public boolean save(Entry entry) {
         String sql = """
                 INSERT INTO entries (
                     entry_date, amount, description, subcategory_id, person_id, note,
                     created_by_user_id, updated_by_user_id
                 )
-                VALUES (?, ?, ?, ?, ?, ?, ?, ?)
+                SELECT ?, ?, ?, ?, ?, ?, ?, ?
+                FROM subcategories s
+                JOIN categories c ON c.id = s.category_id
+                WHERE s.id = ? AND s.archived = 0 AND c.archived = 0
                 """;
 
         try (
@@ -351,8 +269,9 @@ public class EntryRepository {
 
             ps.setInt(7, entry.getCreatedByUserId());
             ps.setInt(8, entry.getUpdatedByUserId());
+            ps.setInt(9, entry.getSubcategoryId());
 
-            ps.executeUpdate();
+            return ps.executeUpdate() == 1;
         } catch (SQLException e) {
             throw new RepositoryException("Der Eintrag konnte nicht gespeichert werden.", e);
         }
@@ -374,7 +293,7 @@ public class EntryRepository {
         }
     }
 
-    public void updateById(int id, Entry entry) {
+    public boolean updateById(int id, Entry entry) {
         String sql = """
                 UPDATE entries
                 SET entry_date = ?,
@@ -386,6 +305,11 @@ public class EntryRepository {
                     updated_by_user_id = ?,
                     updated_at = CURRENT_TIMESTAMP
                 WHERE id = ?
+                  AND (subcategory_id = ? OR EXISTS (
+                      SELECT 1 FROM subcategories s
+                      JOIN categories c ON c.id = s.category_id
+                      WHERE s.id = ? AND s.archived = 0 AND c.archived = 0
+                  ))
                 """;
 
         try (
@@ -405,7 +329,9 @@ public class EntryRepository {
 
             ps.setInt(7, entry.getUpdatedByUserId());
             ps.setInt(8, id);
-            ps.executeUpdate();
+            ps.setInt(9, entry.getSubcategoryId());
+            ps.setInt(10, entry.getSubcategoryId());
+            return ps.executeUpdate() == 1;
         } catch (SQLException e) {
             throw new RepositoryException("Der Eintrag konnte nicht aktualisiert werden.", e);
         }
@@ -420,10 +346,14 @@ public class EntryRepository {
                 rs.getInt("subcategory_id"),
                 rs.getInt("person_id"),
                 rs.getString("note"),
-                LocalDateTime.parse(rs.getString("created_at").replace(" ", "T")),
-                LocalDateTime.parse(rs.getString("updated_at").replace(" ", "T")),
+                parseTimestamp(rs.getString("created_at")),
+                parseTimestamp(rs.getString("updated_at")),
                 getNullableInteger(rs, "created_by_user_id"),
                 getNullableInteger(rs, "updated_by_user_id"));
+    }
+
+    private LocalDateTime parseTimestamp(String timestamp) {
+        return timestamp == null ? null : LocalDateTime.parse(timestamp.replace(" ", "T"));
     }
 
     private Integer getNullableInteger(ResultSet resultSet, String columnName) throws SQLException {

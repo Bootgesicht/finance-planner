@@ -53,7 +53,7 @@ public class UserService implements UserDetailsService {
     }
 
     public List<UserResponse> getActiveUsers() {
-        return userRepository.findAllActive().stream().map(this::toResponse).toList();
+        return userRepository.findActiveSummaries();
     }
 
     private UserResponse toResponse(UserAccount user) {

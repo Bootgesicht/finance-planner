@@ -1,4 +1,4 @@
-import { fireEvent, render, screen, waitFor, within } from '@testing-library/react'
+import { act, fireEvent, render, screen, waitFor, within } from '@testing-library/react'
 import { beforeEach, describe, expect, it, vi } from 'vitest'
 
 import {
@@ -201,6 +201,37 @@ describe('AnalyticsPage', () => {
         })
         expect(getLongTermAnalytics).not.toHaveBeenCalled()
         expect(screen.getByText(/Übersicht 15\. Januar 2025 – 20\. Februar 2026/)).toBeInTheDocument()
+    })
+
+    it('keeps the newer applied period when an earlier request finishes late', async () => {
+        let resolveInitial
+        getAnalyticsOverview.mockImplementation(from => from === '2020-01-01'
+            ? Promise.resolve({ ...overview, income: 42 })
+            : new Promise(resolve => { resolveInitial = resolve }))
+        render(<AnalyticsPage />)
+        fireEvent.change(screen.getByLabelText('Von-Datum'), { target: { value: '2020-01-01' } })
+        fireEvent.change(screen.getByLabelText('Bis-Datum'), { target: { value: '2020-12-31' } })
+        fireEvent.submit(screen.getByLabelText('Von-Datum').closest('form'))
+        await screen.findByText(/Auswertung für Januar 2020/)
+
+        await act(async () => { resolveInitial({ ...overview, income: 999 }) })
+
+        expect(screen.getByText('Übersicht Januar 2020 – Dezember 2020')).toBeInTheDocument()
+        expect(screen.getByText('42,00 €')).toBeInTheDocument()
+        expect(screen.queryByText('999,00 €')).not.toBeInTheDocument()
+    })
+
+    it('retains the last successful period after a failed reload and reports the failure', async () => {
+        render(<AnalyticsPage />)
+        await screen.findByText(/Auswertung für/)
+        const appliedHeading = screen.getByText(/^Übersicht /).textContent
+        getAnalyticsOverview.mockRejectedValueOnce(new Error('Offline'))
+        fireEvent.change(screen.getByLabelText('Von-Datum'), { target: { value: '2020-01-01' } })
+        fireEvent.click(screen.getByRole('button', { name: 'Auswerten' }))
+
+        expect(await screen.findByRole('alert')).toHaveTextContent('Die Auswertung konnte nicht geladen werden.')
+        expect(screen.getByText(appliedHeading)).toBeInTheDocument()
+        expect(screen.queryByText(/Auswertung für/)).not.toBeInTheDocument()
     })
 
     it('renders both independent long-term charts and switches income to person lines', async () => {

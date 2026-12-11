@@ -27,10 +27,6 @@ public class SubcategoryService {
         this.categoryRepository = categoryRepository;
     }
 
-    public List<Subcategory> getAllSubcategories() {
-        return getAllSubcategories(false);
-    }
-
     public List<Subcategory> getAllSubcategories(boolean includeArchived) {
         return subcategoryRepository.findAll(includeArchived);
     }
@@ -39,22 +35,8 @@ public class SubcategoryService {
         return requireSubcategory(id);
     }
 
-    public Subcategory getSubcategoryByName(String name) {
-        return subcategoryRepository.findByName(name);
-    }
-
-    public List<Subcategory> getSubcategoriesByCategoryId(int categoryId) {
-        return getSubcategoriesByCategoryId(categoryId, false);
-    }
-
     public List<Subcategory> getSubcategoriesByCategoryId(int categoryId, boolean includeArchived) {
         return subcategoryRepository.getSubcategoriesByCategoryId(categoryId, includeArchived);
-    }
-
-    public void createSubcategory(Subcategory subcategory) {
-        ensureActiveCategory(subcategory.getCategoryId());
-        ensureUniqueName(subcategory.getName(), subcategory.getCategoryId(), null);
-        subcategoryRepository.save(subcategory);
     }
 
     public void createSubcategory(SubcategoryRequest request) {
@@ -96,7 +78,10 @@ public class SubcategoryService {
         if (!impact.deletable()) {
             throw new ResponseStatusException(HttpStatus.CONFLICT, impact.reason());
         }
-        subcategoryRepository.deleteById(id);
+        if (!subcategoryRepository.deleteById(id)) {
+            throw new ResponseStatusException(HttpStatus.CONFLICT,
+                    "Die Subkategorie wurde zwischenzeitlich geändert oder wird wieder verwendet. Bitte neu laden.");
+        }
     }
 
     private Subcategory requireSubcategory(int id) {

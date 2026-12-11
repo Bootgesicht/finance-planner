@@ -9,6 +9,7 @@ import java.util.List;
 
 import org.springframework.stereotype.Repository;
 
+import com.bootgesicht.financeplanner.dto.UserResponse;
 import com.bootgesicht.financeplanner.model.UserAccount;
 
 @Repository
@@ -39,10 +40,10 @@ public class UserRepository {
         }
     }
 
-    public List<UserAccount> findAllActive() {
-        List<UserAccount> users = new ArrayList<>();
+    public List<UserResponse> findActiveSummaries() {
+        List<UserResponse> users = new ArrayList<>();
         String sql = """
-                SELECT id, username, password_hash, display_name, active
+                SELECT id, username, display_name
                 FROM users
                 WHERE active = 1
                 ORDER BY display_name COLLATE NOCASE, id
@@ -53,7 +54,8 @@ public class UserRepository {
                 PreparedStatement statement = connection.prepareStatement(sql);
                 ResultSet resultSet = statement.executeQuery()) {
             while (resultSet.next()) {
-                users.add(mapRow(resultSet));
+                users.add(new UserResponse(resultSet.getInt("id"),
+                        resultSet.getString("username"), resultSet.getString("display_name")));
             }
         } catch (SQLException exception) {
             throw new RepositoryException("Die Benutzer konnten nicht geladen werden.", exception);

@@ -1,16 +1,10 @@
 import { useEffect, useRef } from 'react'
 import Chart from 'chart.js/auto'
 import { getAnalyticsChartColor } from './analyticsChartColors'
+import { formatCurrency } from '../utils/formatters'
 import './AnalyticsDoughnutChart.css'
 
 const MAX_VISIBLE_LEGEND_ITEMS = 9
-
-function formatCurrency(amount) {
-    return Number(amount || 0).toLocaleString('de-DE', {
-        style: 'currency',
-        currency: 'EUR'
-    })
-}
 
 function AnalyticsDoughnutChart({ items, ariaLabel }) {
     const canvasRef = useRef(null)
@@ -73,7 +67,7 @@ function AnalyticsDoughnutChart({ items, ariaLabel }) {
         })
 
         return () => chart.destroy()
-    }, [ariaLabel, items, total])
+    }, [items, total])
 
     return (
         <div className="row g-4 align-items-center analytics-doughnut-layout">

@@ -57,6 +57,7 @@ Während der Umsetzung:
 - Keine unnötigen Refactorings außerhalb des aktuellen Scopes durchführen.
 - Keine neuen Dependencies hinzufügen, wenn die vorhandenen Mittel ausreichen.
 - Bestehende Funktionen nicht unbeabsichtigt verändern.
+- Datenbanktests und Smoke-Tests verwenden ausschließlich isolierte SQLite-Testdatenbanken.
 - Keine nur theoretisch geplanten Roadmap-Funktionen vorzeitig implementieren.
 
 ---
