@@ -94,9 +94,21 @@ class SubcategoryServiceTest {
     @Test
     void unusedSubcategoryCanBeDeleted() {
         when(repository.findById(1)).thenReturn(new Subcategory(1, 10, "Test", true));
+        when(repository.deleteById(1)).thenReturn(true);
 
         service.deleteSubcategoryById(1);
 
         verify(repository).deleteById(1);
+    }
+
+    @Test
+    void dependencyAddedAfterTheImpactCheckReturnsConflict() {
+        when(repository.findById(1)).thenReturn(new Subcategory(1, 10, "Test", false));
+        when(repository.deleteById(1)).thenReturn(false);
+
+        ResponseStatusException exception = assertThrows(ResponseStatusException.class,
+                () -> service.deleteSubcategoryById(1));
+
+        assertEquals(HttpStatus.CONFLICT, exception.getStatusCode());
     }
 }

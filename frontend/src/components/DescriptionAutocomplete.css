@@ -1,0 +1,20 @@
+.description-autocomplete .dropdown-menu {
+    top: calc(100% + 4px);
+    bottom: auto;
+    margin: 0;
+    min-width: 100%;
+    max-height: calc(100dvh - 16px);
+    overflow-x: hidden;
+    overflow-y: auto;
+    overscroll-behavior: contain;
+    z-index: 1000;
+}
+
+.description-autocomplete .dropdown-menu[data-placement='top'] {
+    top: auto;
+    bottom: calc(100% + 4px);
+}
+
+.description-autocomplete .dropdown-item {
+    overflow-wrap: anywhere;
+}

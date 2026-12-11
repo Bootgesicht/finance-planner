@@ -9,19 +9,31 @@ export function setCsrfToken(token, headerName = 'X-XSRF-TOKEN') {
 }
 
 export async function apiRequest(path, options = {}) {
-    const { skipUnauthorizedEvent = false, ...fetchOptions } = options
+    const { skipUnauthorizedEvent = false, json, ...fetchOptions } = options
     const method = (fetchOptions.method || 'GET').toUpperCase()
+    const isMutation = !['GET', 'HEAD', 'OPTIONS'].includes(method)
     const headers = new Headers(fetchOptions.headers || {})
 
-    if (!['GET', 'HEAD', 'OPTIONS'].includes(method) && csrfToken) {
+    if (json !== undefined) {
+        headers.set('Content-Type', 'application/json')
+        fetchOptions.body = JSON.stringify(json)
+    }
+
+    if (isMutation && csrfToken) {
         headers.set(csrfHeaderName, csrfToken)
     }
 
-    const response = await fetch(`${API_BASE_URL}${path}`, {
-        ...fetchOptions,
-        headers,
-        credentials: 'include'
-    })
+    let response
+    try {
+        response = await fetch(`${API_BASE_URL}${path}`, {
+            ...fetchOptions,
+            headers,
+            credentials: 'include'
+        })
+    } catch (cause) {
+        if (cause.name === 'AbortError') throw cause
+        throw new Error(isMutation ? 'Keine Bestätigung vom Backend erhalten.' : 'Das Backend ist nicht erreichbar.', { cause })
+    }
 
     if (!response.ok) {
         let message = 'Die Anfrage ist fehlgeschlagen.'
@@ -42,6 +54,11 @@ export async function apiRequest(path, options = {}) {
     }
 
     if (response.status === 204) return undefined
-    const responseText = await response.text()
-    return responseText ? JSON.parse(responseText) : undefined
+    try {
+        const responseText = await response.text()
+        return responseText ? JSON.parse(responseText) : undefined
+    } catch (cause) {
+        if (cause.name === 'AbortError') throw cause
+        throw new Error('Die Antwort des Backends konnte nicht gelesen werden.', { cause })
+    }
 }

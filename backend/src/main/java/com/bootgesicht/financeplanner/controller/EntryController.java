@@ -16,6 +16,7 @@ import org.springframework.http.HttpStatus;
 import org.springframework.web.server.ResponseStatusException;
 
 import com.bootgesicht.financeplanner.dto.EntryOverviewResponse;
+import com.bootgesicht.financeplanner.dto.DescriptionSuggestionResponse;
 import com.bootgesicht.financeplanner.dto.EntryRequest;
 import com.bootgesicht.financeplanner.dto.LatestEntryResponse;
 import com.bootgesicht.financeplanner.model.Entry;
@@ -38,6 +39,12 @@ public class EntryController {
     @GetMapping
     public List<Entry> getAllEntries() {
         return entryService.getAllEntries();
+    }
+
+    @GetMapping("/description-suggestions")
+    public List<DescriptionSuggestionResponse> getDescriptionSuggestions(
+            @RequestParam(defaultValue = "") String q) {
+        return entryService.getDescriptionSuggestions(q);
     }
 
     @GetMapping("/{id}")

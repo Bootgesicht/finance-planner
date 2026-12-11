@@ -1,14 +1,8 @@
 import { getAnalyticsChartColor } from './analyticsChartColors'
+import { formatAmount } from '../utils/formatters'
 import './AnalyticsAverageCards.css'
 
 const MAX_VISIBLE_AVERAGE_CARDS = 9
-
-function formatAmount(amount) {
-    return Number(amount || 0).toLocaleString('de-DE', {
-        minimumFractionDigits: 2,
-        maximumFractionDigits: 2
-    })
-}
 
 function AnalyticsAverageCards({ items, heading, ariaLabel }) {
     if (items.length === 0) return null

@@ -2,14 +2,8 @@ import { useEffect, useMemo, useRef } from 'react'
 import Chart from 'chart.js/auto'
 import { getAnalyticsChartColor } from './analyticsChartColors'
 import { createMonthLabels, formatTrendMonth } from './analyticsTrendUtils'
+import { formatCurrency } from '../utils/formatters'
 import './AnalyticsLineChart.css'
-
-function formatCurrency(amount) {
-    return Number(amount || 0).toLocaleString('de-DE', {
-        style: 'currency',
-        currency: 'EUR'
-    })
-}
 
 function AnalyticsLineChart({ series, ariaLabel }) {
     const canvasRef = useRef(null)

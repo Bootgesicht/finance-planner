@@ -1,4 +1,4 @@
-import { fireEvent, render, screen, waitFor, within } from '@testing-library/react'
+import { act, fireEvent, render, screen, waitFor, within } from '@testing-library/react'
 import { beforeEach, describe, expect, it, vi } from 'vitest'
 
 import {
@@ -17,8 +17,9 @@ import {
     reactivateSubcategory,
     renameSubcategory
 } from '../api/subcategoryApi'
-import { getPersons } from '../api/personApi'
+import { createPerson, getPersons } from '../api/personApi'
 import ManagementPage from './ManagementPage'
+import { deferred } from '../test/deferred'
 
 vi.mock('../api/personApi', () => ({
     getPersons: vi.fn(),
@@ -148,5 +149,49 @@ describe('ManagementPage', () => {
         fireEvent.click(await screen.findByRole('button', { name: 'Endgültig löschen' }))
 
         await waitFor(() => expect(deleteCategory).toHaveBeenCalledWith(3))
+    })
+
+    it('does not apply an old dependency check to a different deletion dialog', async () => {
+        const old = deferred()
+        getCategoryDeletionImpact.mockReturnValueOnce(old.promise)
+            .mockResolvedValueOnce({ deletable: false, reason: 'Wird verwendet.' })
+        render(<ManagementPage />)
+        const first = (await screen.findByText('Test')).closest('tr')
+        fireEvent.click(within(first).getByRole('button', { name: 'Löschen' }))
+        fireEvent.click(screen.getByRole('button', { name: 'Abbrechen' }))
+        const second = screen.getAllByText('Wohnen').find(node => node.closest('tr'))?.closest('tr')
+        fireEvent.click(within(second).getByRole('button', { name: 'Löschen' }))
+        expect(await screen.findByText('Wird verwendet.')).toBeInTheDocument()
+        await act(async () => { old.resolve({ deletable: true }) })
+        expect(screen.queryByRole('button', { name: 'Endgültig löschen' })).not.toBeInTheDocument()
+        expect(screen.getByText('Wird verwendet.')).toBeInTheDocument()
+    })
+
+    it('does not reopen a dismissed rename dialog after a delayed failure', async () => {
+        const request = deferred()
+        renameCategory.mockReturnValue(request.promise)
+        render(<ManagementPage />)
+        const row = (await screen.findByText('Test')).closest('tr')
+        fireEvent.click(within(row).getByRole('button', { name: 'Bearbeiten' }))
+        fireEvent.change(screen.getByLabelText('Neuer Name'), { target: { value: 'Neu' } })
+        fireEvent.click(screen.getByRole('button', { name: 'Speichern' }))
+        fireEvent.click(screen.getByRole('button', { name: 'Abbrechen' }))
+        await act(async () => { request.reject(new Error('Konflikt')) })
+        expect(screen.queryByRole('dialog')).not.toBeInTheDocument()
+    })
+
+    it('sends a master-data creation only once while its request is pending', async () => {
+        const request = deferred()
+        createPerson.mockReturnValue(request.promise)
+        render(<ManagementPage />)
+        await screen.findByText('Familie')
+        fireEvent.change(screen.getByLabelText('Neue Person'), { target: { value: 'Kind' } })
+        const submit = screen.getByRole('button', { name: 'Person erstellen' })
+        fireEvent.submit(submit.closest('form'))
+        fireEvent.submit(submit.closest('form'))
+        expect(createPerson).toHaveBeenCalledExactlyOnceWith({ name: 'Kind', role: 'ADULT' })
+        expect(submit).toBeDisabled()
+        await act(async () => { request.resolve() })
+        expect(submit).not.toBeDisabled()
     })
 })

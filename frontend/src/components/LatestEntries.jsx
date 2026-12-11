@@ -2,9 +2,10 @@ import { useEffect, useState } from 'react'
 import { getLatestEntries } from '../api/entryApi'
 
 function LatestEntries() {
-    const [latestEntries, setLatestEntries] = useState([])
     const [scope, setScope] = useState('mine')
-    const [loading, setLoading] = useState(true)
+    const [result, setResult] = useState({ scope: null, entries: [], errorMessage: '' })
+    const loading = result.scope !== scope
+    const latestEntries = result.entries
 
     function getEntryRowClass(categoryKind) {
         if (categoryKind === 'INCOME') {
@@ -23,17 +24,18 @@ function LatestEntries() {
     }
 
     useEffect(() => {
+        let active = true
         getLatestEntries(15, scope)
-            .then(data => setLatestEntries(data))
-            .catch(error => console.error('Error loading latest entries:', error))
-            .finally(() => setLoading(false))
+            .then(entries => {
+                if (active) setResult({ scope, entries, errorMessage: '' })
+            })
+            .catch(() => {
+                if (active) setResult({
+                    scope, entries: [], errorMessage: 'Die letzten Einträge konnten nicht geladen werden.'
+                })
+            })
+        return () => { active = false }
     }, [scope])
-
-    function changeScope(nextScope) {
-        if (nextScope === scope) return
-        setLoading(true)
-        setScope(nextScope)
-    }
 
     return (
         <div className="card mt-4">
@@ -44,14 +46,16 @@ function LatestEntries() {
                         <button
                             type="button"
                             className={`btn ${scope === 'mine' ? 'btn-primary' : 'btn-outline-primary'}`}
-                            onClick={() => changeScope('mine')}
+                            aria-pressed={scope === 'mine'}
+                            onClick={() => setScope('mine')}
                         >
                             Von mir eingetragen
                         </button>
                         <button
                             type="button"
                             className={`btn ${scope === 'all' ? 'btn-primary' : 'btn-outline-primary'}`}
-                            onClick={() => changeScope('all')}
+                            aria-pressed={scope === 'all'}
+                            onClick={() => setScope('all')}
                         >
                             Alle
                         </button>
@@ -59,7 +63,9 @@ function LatestEntries() {
                 </div>
 
                 {loading ? (
-                    <p className="text-muted">Einträge werden geladen …</p>
+                    <p className="text-muted" role="status">Einträge werden geladen …</p>
+                ) : result.errorMessage ? (
+                    <div className="alert alert-danger" role="alert">{result.errorMessage}</div>
                 ) : latestEntries.length === 0 ? (
                     <p className="text-muted">
                         {scope === 'mine' ? 'Noch keine eigenen Einträge vorhanden.' : 'Noch keine Einträge vorhanden.'}

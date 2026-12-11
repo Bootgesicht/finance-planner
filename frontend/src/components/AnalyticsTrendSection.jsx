@@ -13,13 +13,13 @@ function AnalyticsTrendSection({
     const [range, setRange] = useState('3y')
     const [mode, setMode] = useState('total')
     const visibleTrend = useMemo(() => getVisibleTrend(trend, range), [range, trend])
-    const chartSeries = mode === 'persons'
+    const chartSeries = useMemo(() => mode === 'persons'
         ? visibleTrend.persons.map(series => ({
             id: series.id,
             label: series.name,
             points: series.points
         }))
-        : [{ id: 'total', label: 'Gesamt', points: visibleTrend.total }]
+        : [{ id: 'total', label: 'Gesamt', points: visibleTrend.total }], [mode, visibleTrend])
     const hasData = chartSeries.some(series => series.points.length > 0)
     const chartAriaLabel = `${title} ${mode === 'persons' ? 'nach Personen' : 'gesamt'} als Liniendiagramm`
 

@@ -1,8 +1,11 @@
 package com.bootgesicht.financeplanner.controller;
 
+import org.slf4j.Logger;
+import org.slf4j.LoggerFactory;
 import org.springframework.http.HttpStatus;
 import org.springframework.http.ResponseEntity;
 import org.springframework.security.authentication.AuthenticationManager;
+import org.springframework.security.authentication.AuthenticationServiceException;
 import org.springframework.security.authentication.UsernamePasswordAuthenticationToken;
 import org.springframework.security.core.Authentication;
 import org.springframework.security.core.AuthenticationException;
@@ -31,6 +34,8 @@ import jakarta.servlet.http.HttpServletResponse;
 @RequestMapping("/auth")
 public class AuthController {
 
+    private static final Logger LOG = LoggerFactory.getLogger(AuthController.class);
+
     private final AuthenticationManager authenticationManager;
     private final SecurityContextRepository securityContextRepository;
     private final CsrfTokenRepository csrfTokenRepository;
@@ -57,23 +62,27 @@ public class AuthController {
             @RequestBody LoginRequest loginRequest,
             HttpServletRequest request,
             HttpServletResponse response) {
+        Authentication authentication;
         try {
-            Authentication authentication = authenticationManager.authenticate(
+            authentication = authenticationManager.authenticate(
                     UsernamePasswordAuthenticationToken.unauthenticated(
                             loginRequest.getUsername(), loginRequest.getPassword()));
-
-            if (request.getSession(false) != null) {
-                request.changeSessionId();
-            }
-            SecurityContext context = SecurityContextHolder.createEmptyContext();
-            context.setAuthentication(authentication);
-            SecurityContextHolder.setContext(context);
-            securityContextRepository.saveContext(context, request, response);
-            csrfTokenRepository.saveToken(null, request, response);
-            return userService.getCurrentUser(authentication);
+        } catch (AuthenticationServiceException exception) {
+            LOG.error("Benutzerprüfung nicht verfügbar", exception);
+            throw new ResponseStatusException(HttpStatus.SERVICE_UNAVAILABLE, "Anmeldung derzeit nicht möglich.", exception);
         } catch (AuthenticationException | IllegalArgumentException exception) {
             throw new ResponseStatusException(HttpStatus.UNAUTHORIZED, "Benutzername oder Passwort ist falsch.");
         }
+        UserResponse user = userService.getCurrentUser(authentication);
+        if (request.getSession(false) != null) {
+            request.changeSessionId();
+        }
+        SecurityContext context = SecurityContextHolder.createEmptyContext();
+        context.setAuthentication(authentication);
+        SecurityContextHolder.setContext(context);
+        securityContextRepository.saveContext(context, request, response);
+        csrfTokenRepository.saveToken(null, request, response);
+        return user;
     }
 
     @GetMapping("/me")

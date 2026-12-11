@@ -8,16 +8,14 @@ export function getCategories(includeArchived = false) {
 export function createCategory(category) {
     return apiRequest('/categories', {
         method: 'POST',
-        headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify(category)
+        json: category
     })
 }
 
 export function renameCategory(id, name) {
     return apiRequest(`/categories/${id}`, {
         method: 'PUT',
-        headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({ name })
+        json: { name }
     })
 }
 

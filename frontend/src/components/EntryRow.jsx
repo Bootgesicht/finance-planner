@@ -1,8 +1,12 @@
-import { useEffect, useState } from 'react'
+import { useEffect, useId, useState } from 'react'
 import { getSubcategoriesByCategoryId } from '../api/subcategoryApi'
+import DescriptionAutocomplete from './DescriptionAutocomplete'
 
-function EntryRow({ row, index, categories, persons, onChange, onRemove }) {
-    const [subcategories, setSubcategories] = useState([])
+function EntryRow({ row, index, categories, persons, onChange, onRemove, onSuggestionSelect }) {
+    const inputId = useId()
+    const [subcategoryResult, setSubcategoryResult] = useState({ categoryId: '', data: [] })
+    const subcategories = String(subcategoryResult.categoryId) === String(row.categoryId)
+        ? subcategoryResult.data : []
 
     const selectedCategory = categories.find(
         category => String(category.categoryId) === String(row.categoryId)
@@ -19,21 +23,29 @@ function EntryRow({ row, index, categories, persons, onChange, onRemove }) {
     }
 
     useEffect(() => {
-        if (!row.categoryId) {
-            setSubcategories([])
-            return
-        }
+        if (!row.categoryId) return
+
+        let cancelled = false
 
         getSubcategoriesByCategoryId(row.categoryId)
-            .then(data => setSubcategories(data))
-            .catch(error => console.error('Error loading subcategories:', error))
+            .then(data => {
+                if (!cancelled) setSubcategoryResult({ categoryId: row.categoryId, data })
+            })
+            .catch(() => {
+                if (!cancelled) setSubcategoryResult({
+                    categoryId: row.categoryId, data: [], error: 'Subkategorien konnten nicht geladen werden.'
+                })
+            })
+
+        return () => { cancelled = true }
     }, [row.categoryId])
 
     return (
         <div className={`row g-3 align-items-end mb-3 p-3 rounded ${rowBackgroundClass}`}>
             <div className="col-12 col-md-2">
-                <label className="form-label">Datum</label>
+                <label htmlFor={`${inputId}-date`} className="form-label">Datum</label>
                 <input
+                    id={`${inputId}-date`}
                     type="date"
                     className="form-control"
                     value={row.date}
@@ -42,8 +54,9 @@ function EntryRow({ row, index, categories, persons, onChange, onRemove }) {
             </div>
 
             <div className="col-12 col-md-1">
-                <label className="form-label">Betrag</label>
+                <label htmlFor={`${inputId}-amount`} className="form-label">Betrag</label>
                 <input
+                    id={`${inputId}-amount`}
                     type="text"
                     inputMode="decimal"
                     className="form-control"
@@ -53,18 +66,19 @@ function EntryRow({ row, index, categories, persons, onChange, onRemove }) {
             </div>
 
             <div className="col-12 col-md-2">
-                <label className="form-label">Beschreibung</label>
-                <input
-                    type="text"
-                    className="form-control"
+                <label htmlFor={`${inputId}-description`} className="form-label">Beschreibung</label>
+                <DescriptionAutocomplete
+                    id={`${inputId}-description`}
                     value={row.description}
-                    onChange={(event) => onChange(index, 'description', event.target.value)}
+                    onChange={value => onChange(index, 'description', value)}
+                    onSelect={suggestion => onSuggestionSelect(index, suggestion)}
                 />
             </div>
 
             <div className="col-12 col-md-2">
-                <label className="form-label">Kategorie</label>
+                <label htmlFor={`${inputId}-category`} className="form-label">Kategorie</label>
                 <select
+                    id={`${inputId}-category`}
                     className="form-select"
                     value={row.categoryId}
                     onChange={(event) => {
@@ -83,8 +97,9 @@ function EntryRow({ row, index, categories, persons, onChange, onRemove }) {
             </div>
 
             <div className="col-12 col-md-2">
-                <label className="form-label">Subkategorie</label>
+                <label htmlFor={`${inputId}-subcategory`} className="form-label">Subkategorie</label>
                 <select
+                    id={`${inputId}-subcategory`}
                     className="form-select"
                     value={row.subcategoryId}
                     onChange={(event) => onChange(index, 'subcategoryId', event.target.value)}
@@ -98,11 +113,15 @@ function EntryRow({ row, index, categories, persons, onChange, onRemove }) {
                         </option>
                     ))}
                 </select>
+                {String(subcategoryResult.categoryId) === String(row.categoryId) && subcategoryResult.error && (
+                    <div className="text-danger small mt-1" role="alert">{subcategoryResult.error}</div>
+                )}
             </div>
 
             <div className="col-12 col-md-1">
-                <label className="form-label">Person</label>
+                <label htmlFor={`${inputId}-person`} className="form-label">Person</label>
                 <select
+                    id={`${inputId}-person`}
                     className="form-select"
                     value={row.personId}
                     onChange={(event) => onChange(index, 'personId', event.target.value)}
@@ -118,8 +137,9 @@ function EntryRow({ row, index, categories, persons, onChange, onRemove }) {
             </div>
 
             <div className="col-12 col-md-1">
-                <label className="form-label">Notiz</label>
+                <label htmlFor={`${inputId}-note`} className="form-label">Notiz</label>
                 <input
+                    id={`${inputId}-note`}
                     type="text"
                     className="form-control"
                     value={row.note}

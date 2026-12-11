@@ -1,12 +1,13 @@
-import { fireEvent, render, screen, waitFor, within } from '@testing-library/react'
+import { act, fireEvent, render, screen, waitFor, within } from '@testing-library/react'
 import { beforeEach, describe, expect, it, vi } from 'vitest'
 
 import { getCategories } from '../api/categoryApi'
 import { getSubcategoriesByCategoryId } from '../api/subcategoryApi'
-import { searchEntries, updateEntry } from '../api/entryApi'
+import { deleteEntry, searchEntries, updateEntry } from '../api/entryApi'
 import { getPersons } from '../api/personApi'
 import { getUsers } from '../api/userApi'
 import EntriesPage from './EntriesPage'
+import { deferred } from '../test/deferred'
 
 vi.mock('../api/personApi', () => ({ getPersons: vi.fn() }))
 vi.mock('../api/categoryApi', () => ({ getCategories: vi.fn() }))
@@ -120,5 +121,110 @@ describe('EntriesPage archive behavior', () => {
             personId: '',
             createdByUserId: '7'
         })))
+    })
+
+    it('keeps the newest search when an older response finishes later', async () => {
+        const old = deferred()
+        searchEntries.mockReturnValueOnce(old.promise).mockResolvedValueOnce([{ ...entry, description: 'Aktuell' }])
+        render(<EntriesPage />)
+        fireEvent.click(screen.getByRole('button', { name: 'Filtern' }))
+        await screen.findByText('Aktuell')
+        await act(async () => { old.resolve([entry]) })
+        expect(screen.getByText('Aktuell')).toBeInTheDocument()
+        expect(screen.queryByText('Historisch')).not.toBeInTheDocument()
+    })
+
+    it('does not replace the chosen category options with an older filter response', async () => {
+        const old = deferred()
+        getSubcategoriesByCategoryId.mockReturnValueOnce(old.promise)
+            .mockResolvedValueOnce([{ id: 201, categoryId: 20, name: 'Neue Struktur', archived: false }])
+        render(<EntriesPage />)
+        await screen.findByText('Historisch')
+        const filters = screen.getAllByRole('combobox')
+        fireEvent.change(filters[1], { target: { value: '10' } })
+        fireEvent.change(filters[1], { target: { value: '20' } })
+        await within(filters[2]).findByRole('option', { name: 'Neue Struktur' })
+        await act(async () => { old.resolve([{ id: 101, name: 'Alter Tarif', archived: true }]) })
+        expect(within(filters[2]).getByRole('option', { name: 'Neue Struktur' })).toBeInTheDocument()
+        expect(within(filters[2]).queryByRole('option', { name: 'Alter Tarif (archiviert)' })).not.toBeInTheDocument()
+    })
+
+    it('ignores an old historical mapping after choosing a replacement category in the editor', async () => {
+        const old = deferred()
+        getSubcategoriesByCategoryId.mockReturnValueOnce(old.promise)
+            .mockResolvedValueOnce([{ id: 201, categoryId: 20, name: 'Neue Struktur', archived: false }])
+        render(<EntriesPage />)
+        const row = (await screen.findByText('Historisch')).closest('tr')
+        fireEvent.click(within(row).getByRole('button', { name: 'Bearbeiten' }))
+        const selects = within(row).getAllByRole('combobox')
+        fireEvent.change(selects[1], { target: { value: '20' } })
+        await within(selects[2]).findByRole('option', { name: 'Neue Struktur' })
+        await act(async () => { old.resolve([{ id: 101, name: 'Alter Tarif', archived: true }]) })
+        expect(within(selects[2]).getByRole('option', { name: 'Neue Struktur' })).toBeInTheDocument()
+        expect(within(selects[2]).queryByRole('option', { name: /Alter Tarif/ })).not.toBeInTheDocument()
+    })
+
+    it('saves the existing archived assignment with a normalized payload and blocks repeated saves', async () => {
+        const request = deferred()
+        updateEntry.mockReturnValueOnce(request.promise)
+        render(<EntriesPage />)
+        const row = (await screen.findByText('Historisch')).closest('tr')
+        fireEvent.click(within(row).getByRole('button', { name: 'Bearbeiten' }))
+        await within(row).findByRole('option', { name: 'Alter Tarif (archiviert)' })
+        fireEvent.change(within(row).getByLabelText('Betrag'), { target: { value: '21,50' } })
+        fireEvent.change(within(row).getByLabelText('Beschreibung'), { target: { value: ' Historisch korrigiert ' } })
+        const save = within(row).getByRole('button', { name: 'Speichern' })
+        fireEvent.click(save)
+        fireEvent.click(save)
+        expect(updateEntry).toHaveBeenCalledExactlyOnceWith(4, {
+            date: '2025-01-15', amount: 21.5, description: 'Historisch korrigiert',
+            subcategoryId: 101, personId: 1, note: null
+        })
+        expect(within(row).getByLabelText('Beschreibung')).toBeDisabled()
+        await act(async () => { request.resolve() })
+        expect(screen.getByRole('button', { name: 'Bearbeiten' })).toBeInTheDocument()
+    })
+
+    it('refreshes the latest applied filters after an entry update finishes', async () => {
+        const request = deferred()
+        updateEntry.mockReturnValueOnce(request.promise)
+        render(<EntriesPage />)
+        const row = (await screen.findByText('Historisch')).closest('tr')
+        fireEvent.click(within(row).getByRole('button', { name: 'Bearbeiten' }))
+        await within(row).findByRole('option', { name: 'Alter Tarif (archiviert)' })
+        fireEvent.click(within(row).getByRole('button', { name: 'Speichern' }))
+        const filter = screen.getByPlaceholderText('z. B. Rewe')
+        fireEvent.change(filter, { target: { value: 'Aktueller Filter' } })
+        fireEvent.click(screen.getByRole('button', { name: 'Filtern' }))
+        await act(async () => { request.resolve() })
+        expect(searchEntries).toHaveBeenLastCalledWith(expect.objectContaining({ description: 'Aktueller Filter' }))
+    })
+
+    it('keeps unsaved edit values on a failed update and displays the reason', async () => {
+        updateEntry.mockRejectedValueOnce(new Error('Die Zuordnung ist archiviert.'))
+        render(<EntriesPage />)
+        const row = (await screen.findByText('Historisch')).closest('tr')
+        fireEvent.click(within(row).getByRole('button', { name: 'Bearbeiten' }))
+        fireEvent.change(within(row).getByLabelText('Beschreibung'), { target: { value: 'Entwurf' } })
+        fireEvent.click(within(row).getByRole('button', { name: 'Speichern' }))
+        expect(await screen.findByText('Die Zuordnung ist archiviert.')).toBeInTheDocument()
+        expect(within(row).getByLabelText('Beschreibung')).toHaveValue('Entwurf')
+    })
+
+    it('deletes only after confirmation and blocks duplicate delete requests', async () => {
+        const confirm = vi.spyOn(window, 'confirm').mockReturnValueOnce(false).mockReturnValue(true)
+        const request = deferred()
+        deleteEntry.mockReturnValue(request.promise)
+        render(<EntriesPage />)
+        const row = (await screen.findByText('Historisch')).closest('tr')
+        const remove = within(row).getByRole('button', { name: 'Löschen' })
+        fireEvent.click(remove)
+        expect(deleteEntry).not.toHaveBeenCalled()
+        fireEvent.click(remove)
+        fireEvent.click(remove)
+        expect(deleteEntry).toHaveBeenCalledExactlyOnceWith(4)
+        expect(remove).toBeDisabled()
+        await act(async () => { request.resolve() })
+        confirm.mockRestore()
     })
 })

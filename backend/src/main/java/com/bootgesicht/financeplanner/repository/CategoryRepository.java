@@ -42,10 +42,6 @@ public class CategoryRepository {
         return categories;
     }
 
-    public Category findByName(String name) {
-        return findByNameExcludingId(name, null);
-    }
-
     public Category findByNameExcludingId(String name, Integer excludedId) {
         String sql = """
                 SELECT id, name, kind, archived
@@ -124,12 +120,15 @@ public class CategoryRepository {
                 """, id);
     }
 
-    public void deleteById(int id) {
+    public boolean deleteById(int id) {
         try (
                 Connection connection = databaseConnection.getConnection();
-                PreparedStatement statement = connection.prepareStatement("DELETE FROM categories WHERE id = ?")) {
+                PreparedStatement statement = connection.prepareStatement("""
+                        DELETE FROM categories WHERE id = ?
+                        AND NOT EXISTS (SELECT 1 FROM subcategories WHERE category_id = categories.id)
+                        """)) {
             statement.setInt(1, id);
-            statement.executeUpdate();
+            return statement.executeUpdate() == 1;
         } catch (SQLException exception) {
             throw new RepositoryException("Kategorie konnte nicht gelöscht werden.", exception);
         }

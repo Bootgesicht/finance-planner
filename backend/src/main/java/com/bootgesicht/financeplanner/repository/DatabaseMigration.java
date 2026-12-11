@@ -23,12 +23,23 @@ public class DatabaseMigration implements ApplicationRunner {
     @Override
     public void run(ApplicationArguments args) {
         try (Connection connection = databaseConnection.getConnection()) {
-            addArchivedColumnIfMissing(connection, "categories");
-            addArchivedColumnIfMissing(connection, "subcategories");
-            createUsersTable(connection);
-            addUserReferenceIfMissing(connection, "created_by_user_id");
-            addUserReferenceIfMissing(connection, "updated_by_user_id");
-            createAuditIndexes(connection);
+            connection.setAutoCommit(false);
+            try {
+                addArchivedColumnIfMissing(connection, "categories");
+                addArchivedColumnIfMissing(connection, "subcategories");
+                createUsersTable(connection);
+                addUserReferenceIfMissing(connection, "created_by_user_id");
+                addUserReferenceIfMissing(connection, "updated_by_user_id");
+                createAuditIndexes(connection);
+                connection.commit();
+            } catch (SQLException exception) {
+                try {
+                    connection.rollback();
+                } catch (SQLException rollbackException) {
+                    exception.addSuppressed(rollbackException);
+                }
+                throw exception;
+            }
         } catch (SQLException exception) {
             throw new RepositoryException("Die Datenbankmigration ist fehlgeschlagen.", exception);
         }

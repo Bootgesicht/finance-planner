@@ -1,5 +1,6 @@
 package com.bootgesicht.financeplanner.config;
 
+import java.net.URI;
 import java.util.List;
 
 import org.springframework.beans.factory.annotation.Value;
@@ -64,6 +65,13 @@ public class SecurityConfig {
     @Bean
     public CorsConfigurationSource corsConfigurationSource(
             @Value("${app.frontend.origin}") String frontendOrigin) {
+        URI origin = URI.create(frontendOrigin);
+        if (!("http".equalsIgnoreCase(origin.getScheme()) || "https".equalsIgnoreCase(origin.getScheme()))
+                || origin.getHost() == null || origin.getUserInfo() != null
+                || !(origin.getPath().isEmpty() || "/".equals(origin.getPath()))
+                || origin.getQuery() != null || origin.getFragment() != null) {
+            throw new IllegalArgumentException("app.frontend.origin muss genau einen HTTP- oder HTTPS-Origin enthalten.");
+        }
         CorsConfiguration configuration = new CorsConfiguration();
         configuration.setAllowedOrigins(List.of(frontendOrigin));
         configuration.setAllowedMethods(List.of("GET", "POST", "PUT", "DELETE", "OPTIONS"));

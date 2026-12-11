@@ -1,7 +1,8 @@
 import { apiRequest } from './apiClient'
 
-export function getEntries() {
-    return apiRequest('/entries')
+export function getDescriptionSuggestions(query, options = {}) {
+    const params = new URLSearchParams({ q: query.trim() })
+    return apiRequest(`/entries/description-suggestions?${params.toString()}`, options)
 }
 
 export function getLatestEntries(limit = 15, scope = 'mine') {
@@ -12,8 +13,7 @@ export function getLatestEntries(limit = 15, scope = 'mine') {
 export function createEntry(entry) {
     return apiRequest('/entries', {
         method: 'POST',
-        headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify(entry)
+        json: entry
     })
 }
 
@@ -33,7 +33,6 @@ export const deleteEntry = id => apiRequest(`/entries/${id}`, { method: 'DELETE'
 export function updateEntry(id, entry) {
     return apiRequest(`/entries/${id}`, {
         method: 'PUT',
-        headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify(entry)
+        json: entry
     })
 }

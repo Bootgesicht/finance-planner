@@ -1,5 +1,8 @@
 # Database
 *.db
+*.db-wal
+*.db-shm
+*.db-journal
 
 # Maven
 target/
@@ -14,3 +17,9 @@ target/
 # OS
 .DS_Store
 Thumbs.db
+
+# Local secrets
+finance-planner-secrets.bat
+.env
+.env.*
+!.env.example
